@@ -18,4 +18,8 @@
     <source>ireland/manta.mov</source>
     <caption>Manta ray at the end of the pier.</caption>
   </video>
+  <video>
+    <source>ireland/hawaii_2.avi</source>
+    <caption>Hawaiian Band playing.</caption>
+  </video>
 </videoshow>
