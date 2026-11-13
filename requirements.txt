@@ -9,6 +9,7 @@ pillow==12.1.0
 pkgconfig==1.5.5
 pyinstaller==6.18.0
 pyinstaller-hooks-contrib==2025.11
+python-vlc==3.0.21203
 setuptools==82.0.1
 soupsieve==2.8.3
 typing_extensions==4.15.0

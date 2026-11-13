@@ -1,14 +1,16 @@
 import base64
+import click
 from dataclasses import dataclass
 from io import BytesIO
 import os
 from pathlib import Path
+import platform
 import tkinter as tk
 from tkinter import PhotoImage, filedialog, messagebox
 import sys
+import time
 import xml.etree.ElementTree as ET
 
-from ffpyplayer.player import MediaPlayer
 from PIL import Image, ImageTk
 
 
@@ -22,8 +24,21 @@ class VideoInfo:
 
 
 class VideoViewerApp:
-    def __init__(self, root):
+    def __init__(self, root, run_vlc):
         self.root = root
+
+        # Handle imports based on video viewer used (ffpyplayer or VLC)
+        self.run_vlc = run_vlc
+        if run_vlc:
+            print('Running with VLC')
+            import vlc
+            # Initialize VLC instance and player components
+            self.vlc_instance = vlc.Instance(["--file-caching=10000", "--network-caching=10000", "--aout=directsound"])
+            self.media_player = self.vlc_instance.media_player_new()
+        else:
+            from ffpyplayer.player import MediaPlayer
+            self.media_player = MediaPlayer
+
         self.collection_name = "Video Viewer"
         self.root.title(self.collection_name)
         self.root.state("normal")  # Start window maximized
@@ -93,7 +108,9 @@ class VideoViewerApp:
         self.root.config(menu=self.menu_bar)
 
     def retrieve_collection(self):
-        self.show_video(self.current_video_index)
+        #self.show_video(self.current_video_index)
+        self.play_media(self.current_video_index)
+        
 
     def setup_layout(self):
         """Set up the main layout of the application."""
@@ -192,10 +209,16 @@ class VideoViewerApp:
 
     def reset_collection(self):
         """Clear the video list and reset the display."""
-        if self.mediaplayer_capture is not None:
-            self.mediaplayer_capture.set_pause(True)
-            self.mediaplayer_capture.close_player()
-            self.mediaplayer_capture = None
+        if self.run_vlc:
+            if self.running:
+                self.media_player.stop()
+                self.running = False
+        else:
+            if self.mediaplayer_capture is not None:
+                self.mediaplayer_capture.set_pause(True)
+                self.mediaplayer_capture.close_player()
+                self.mediaplayer_capture = None
+
         self.collection_videos = []
         self.current_video_index = 0
         self.collection_path = ""
@@ -219,7 +242,10 @@ class VideoViewerApp:
             self.collection_videos = self.retrieve_video_paths(Path(self.collection_path).parent)
             self.root.title(self.collection_name)
             self.current_video_index = 0
-            self.show_video(self.current_video_index)
+            if self.run_vlc:
+                self.vlc_show_video(self.current_video_index)
+            else:
+                self.show_video(self.current_video_index)
 
     def show_video(self, index):
         """Display an video at the given index."""
@@ -242,7 +268,7 @@ class VideoViewerApp:
                 self.date_label.config(text="")
                 self.location_label.config(text="")
             elif media_frame is None:
-                root.after(5, update_frame)
+                self.root.after(5, update_frame)
             else:
                 # Convert the frame from FFPyPlayer format to RGB format (PIL/Tkinter requirement)
                 mediaplayer_image, timer = media_frame
@@ -270,7 +296,6 @@ class VideoViewerApp:
             return
 
         try:
-
             self.running_video = True
 
             # Get and show video metadata information
@@ -289,7 +314,7 @@ class VideoViewerApp:
             self.update_video_count_label()
 
             # Open up audio playback
-            self.mediaplayer_capture = MediaPlayer(str(video_path))
+            self.mediaplayer_capture = self.media_player(str(video_path))
 
             # Start the frame update process
             update_frame()
@@ -298,6 +323,48 @@ class VideoViewerApp:
             # Show an error if the video fails to load
             messagebox.showerror("Error", f"Failed to load video {video_path}: {e}")
 
+    def vlc_show_video(self, index):
+        # Get and show video metadata information
+        self.caption_text_label.config(text=self.collection_videos[index].video_caption)
+        if self.collection_videos[index].video_date is not None:
+            self.date_label.config(text=self.collection_videos[index].video_date)
+        else:
+            self.date_label.config(text="")
+        if self.collection_videos[index].video_location is not None:
+            self.location_label.config(text=self.collection_videos[index].video_location)
+        else:
+             self.location_label.config(text="")
+
+        # Update the video count label
+        self.update_video_count_label()
+
+        if not self.collection_videos:
+            self.video_area.config(image="", text="No Video Loaded")
+            return
+
+        # Substitute with your local file path, RTSP stream, or URL
+        media_source = self.collection_videos[index].video_path
+        media = self.vlc_instance.media_new(media_source)
+        self.media_player.set_media(media)
+
+        # Extract window handle ID and bind it to VLC based on OS
+        win_id = self.video_area.winfo_id()
+
+        os_name = platform.system()
+        if os_name == "Windows":
+            self.media_player.set_hwnd(win_id)
+        elif os_name == "Linux":
+            self.media_player.set_xwindow(win_id)
+        elif os_name == "Darwin":  # macOS
+            # macOS requires an NSView pointer; python-vlc handles basic ID mapping
+            self.media_player.set_nsobject(win_id)
+
+        # Start video playback inside the frame
+        self.media_player.play()
+
+        self.running = True
+        time.sleep(10)
+
     def show_previous_video(self):
         """Display the previous video in the list."""
         # Trigger stopage of current video playback
@@ -305,15 +372,23 @@ class VideoViewerApp:
 
         if self.collection_videos:
             # Clean up current video capture
-            if self.mediaplayer_capture is not None:
-                self.mediaplayer_capture.set_pause(True)
-                self.mediaplayer_capture.close_player()
-                self.mediaplayer_capture = None
+            if self.run_vlc:
+                if self.running:
+                    self.media_player.stop()
+                    self.running = False
+            else:
+                if self.mediaplayer_capture is not None:
+                    self.mediaplayer_capture.set_pause(True)
+                    self.mediaplayer_capture.close_player()
+                    self.mediaplayer_capture = None
 
             self.current_video_index = (self.current_video_index - 1) % len(self.collection_videos)
 
             # Give some time for the cleanup before starting the next video
-            self.root.after(15, self.show_video, self.current_video_index)
+            if self.run_vlc:
+                self.root.after(15, self.vlc_show_video, self.current_video_index)
+            else:
+                self.root.after(15, self.show_video, self.current_video_index)
 
     def show_next_video(self):
         """Display the next video in the list."""
@@ -322,15 +397,23 @@ class VideoViewerApp:
 
         if self.collection_videos:
             # Clean up current video capture
-            if self.mediaplayer_capture is not None:
-                self.mediaplayer_capture.set_pause(True)
-                self.mediaplayer_capture.close_player()
-                self.mediaplayer_capture = None
+            if self.run_vlc:
+                if self.running:
+                    self.media_player.stop()
+                    self.running = False
+            else:
+                if self.mediaplayer_capture is not None:
+                    self.mediaplayer_capture.set_pause(True)
+                    self.mediaplayer_capture.close_player()
+                    self.mediaplayer_capture = None
 
             self.current_video_index = (self.current_video_index + 1) % len(self.collection_videos)
 
             # Give some time for the cleanup before starting the next video
-            self.root.after(15, self.show_video, self.current_video_index)
+            if self.run_vlc:
+                self.root.after(15, self.vlc_show_video, self.current_video_index)
+            else:
+                self.root.after(15, self.show_video, self.current_video_index)
 
     def show_first_video(self):
         """Display the first video in the list."""
@@ -347,7 +430,10 @@ class VideoViewerApp:
             self.current_video_index = 0
 
             # Give some time for the cleanup before starting the next video
-            self.root.after(15, self.show_video, self.current_video_index)
+            if self.run_vlc:
+                self.root.after(15, self.vlc_show_video, self.current_video_index)
+            else:
+                self.root.after(15, self.show_video, self.current_video_index)
 
     def update_video_count_label(self):
         """Update the label showing the current video number and total count."""
@@ -355,8 +441,15 @@ class VideoViewerApp:
         current_video = self.current_video_index + 1  # User-friendly, starting at 1
         self.video_count_label.config(text=f"video {current_video} of {total_videos}")
 
+@click.command(help="Run the video viewer optionally with VLC.")
+@click.option("--run-vlc",
+              is_flag=True,
+              help="Use VLC to view the videos")
+def bootstrap(run_vlc):
+    root = tk.Tk()
+    app = VideoViewerApp(root, run_vlc)
+    root.mainloop()
+
 
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = VideoViewerApp(root)
-    root.mainloop()
+    bootstrap()
