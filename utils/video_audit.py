@@ -154,17 +154,6 @@ def video_audit(video_file):
         for video_path in video_paths_set:
             print(video_path)
 
-    # Verify the date ordinal indicator
-    bad_date_ordinal_indicator_set = set()
-    for index, video_date in enumerate(dates):
-        if (video_date is not None) and (',' in video_date) and (video_date.split(',')[0][-2:] not in ['st', 'nd', 'rd', 'th']):
-            bad_date_ordinal_indicator_set.add(video_paths[index])
-    if len(bad_date_ordinal_indicator_set) > 0:
-        print("\nBad date ordinal for video in the xml file:")
-        print("============================================")
-        for video_path in bad_date_ordinal_indicator_set:
-            print(video_path)
-
     # List out of date photos by parsing the date string. The parser
     # will also indicate photos with invalid date string formats including:
     #   1. Bad date ordinal
