@@ -5,6 +5,12 @@
   <title>Ireland Trip Videos</title>
   <copyright>Copyright 2025 by amac</copyright>
   <video>
+    <source>technique.avi</source>
+    <caption>The rushing River Gaddagh.</caption>
+    <date>September 17th, 2025</date>
+    <location>County Kerry, Ireland</location>
+  </video>
+  <video>
     <source>ireland/ireland.mp4</source>
     <caption>The rushing River Gaddagh.</caption>
     <date>September 17th, 2025</date>

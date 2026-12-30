@@ -1,0 +1,9 @@
+# Audit all photo files
+% find . -name *.xml | grep -v video.xml > photo_xml_files
+% rm photo_audit_results
+% (for f in `cat photo_xml_files`; do image_dir=`grep '<image>' $f | head -1 | cut -f2 -d'>' | cut -f1 -d'/'`; if [[ ${image_dir} == *".jpg<" ]]; then image_dir="."; fi; photo_basedir=`dirname $f`; photo_dir="${photo_basedir}/${image_dir}"; echo "***Auditing ${f}***"; ./photo_audit.py -f $f -d $photo_dir; done) 1>> photo_audit_results 2>> photo_audit_results
+
+# Audit all video files
+% find . -name video.xml > video_xml_files
+% rm video_audit_results
+% (for f in `cat video_xml_files; do echo "***Auditing ${f}***"; ./video_audit.py -f $f; done) 1>>video_audit_results 2>>video_audit_results
