@@ -6,4 +6,4 @@
 # Audit all video files
 % find . -name video.xml > video_xml_files
 % rm video_audit_results
-% (for f in `cat video_xml_files; do echo "***Auditing ${f}***"; ./video_audit.py -f $f; done) 1>>video_audit_results 2>>video_audit_results
+% (for f in `cat video_xml_files`; do echo "***Auditing ${f}***"; ./video_audit.py -f $f; done) 1>>video_audit_results 2>>video_audit_results
